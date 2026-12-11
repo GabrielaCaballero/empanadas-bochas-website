@@ -2,7 +2,8 @@
 
 import { useEffect } from "react";
 import Link from "next/link";
-import { useCart } from "@/lib/cart-context";
+import { readSavedCart, useCart } from "@/lib/cart-context";
+import { trackOrderCompleted } from "@/lib/analytics";
 import { formatPrice } from "@/lib/square";
 import {
   whatsAppUrl,
@@ -21,6 +22,7 @@ function formatEventDate(iso: string) {
 }
 
 export default function CheckoutSuccessClient({
+  orderId,
   customerName,
   customerEmail,
   fulfillment,
@@ -29,6 +31,7 @@ export default function CheckoutSuccessClient({
   totalTaxCents,
   discounts,
 }: {
+  orderId: string;
   customerName: string;
   customerEmail: string;
   fulfillment: CheckoutContext["fulfillment"];
@@ -45,6 +48,9 @@ export default function CheckoutSuccessClient({
   const { clearCart } = useCart();
 
   useEffect(() => {
+    // Recorded from the cart (which has each box's flavors) before it's
+    // emptied; once per order, even if this page is reloaded.
+    trackOrderCompleted(orderId, totalCents, fulfillment.kind, readSavedCart());
     clearCart();
     // Only ever run once, right after a confirmed order lands on this page.
     // eslint-disable-next-line react-hooks/exhaustive-deps

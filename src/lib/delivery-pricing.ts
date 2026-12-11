@@ -101,10 +101,14 @@ export async function getDeliveryZones(): Promise<DeliveryZone[]> {
 
 // Pure/sync — called from both the checkout picker (to label each zone row)
 // and the checkout API route (to actually charge), so the $120 free-delivery
-// rule only ever lives in one place.
+// rule only ever lives in one place. `promoFreeDelivery` is for a promotion
+// that includes free delivery regardless of total (the Holiday Table, see
+// cartHasHolidayFreeDelivery in promotions.ts).
 export function computeDeliveryFeeCents(
   zone: DeliveryZone,
   cartSubtotalCents: number,
+  promoFreeDelivery = false,
 ): number {
+  if (promoFreeDelivery) return 0;
   return cartSubtotalCents >= FREE_DELIVERY_THRESHOLD_CENTS ? 0 : zone.priceCents;
 }

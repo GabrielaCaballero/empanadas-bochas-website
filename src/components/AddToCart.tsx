@@ -1,40 +1,39 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useCart } from "@/lib/cart-context";
 import type { CatalogItem } from "@/lib/square";
-import { flavorInfo } from "@/lib/flavor-info";
+import { findFlavorInfo } from "@/lib/flavor-info";
 import { VegBadge } from "@/components/AllergenLegend";
-import {
-  BOX_OF_12_PROMO_FLAVOR_COUNT,
-  BOX_OF_12_REGULAR_FLAVOR_COUNT,
-} from "@/lib/promotions";
+import { trackAddedToCart, trackProductViewed } from "@/lib/analytics";
+import { CART_ADDED_EVENT } from "@/lib/cart-context";
+import { MAX_LINE_QUANTITY } from "@/lib/cart-rules";
+import { isPromoActive } from "@/lib/promotions";
 
-// Box of 12 normally runs a "buy 12, get 2 free" deal: customers pick 14
-// flavors total and receive 14 empanadas, still charged the $60 Box-of-12
-// price. Square's catalog only defines the paid 12 (via requiredFlavorCount),
-// so this bumps the picker's required count for that one product rather than
-// changing catalog data the business owner manages directly in Square. During
-// a limited-time promotion (lib/promotions.ts) the "2 free" is paused: 12
-// flavors, with the discount applied at checkout instead.
-export default function AddToCart({
-  item,
-  promoActive = false,
-}: {
-  item: CatalogItem;
-  promoActive?: boolean;
-}) {
+// Where each sparkle flies when something is added: x, y (px), spin. The
+// glyphs are Christmas-themed while the holiday promotion runs.
+const SPARKLE_PATHS = [
+  [-80, -44, -30], [-46, -70, 20], [0, -80, 0], [46, -68, -20],
+  [82, -40, 30], [-90, 6, -10], [92, 4, 12], [-64, 38, 15],
+  [66, 40, -15], [0, 52, 10],
+] as const;
+const HOLIDAY_GLYPHS = ["🎄", "🎁", "❄️", "⭐", "🔔", "🎅", "❄️", "🎄", "⭐", "🎁"];
+const REGULAR_GLYPHS = ["✨", "⭐", "✨", "⭐", "✨", "✨", "⭐", "✨", "⭐", "✨"];
+
+export default function AddToCart({ item }: { item: CatalogItem }) {
   const { addItem } = useCart();
-  const rawRequired = item.requiredFlavorCount ?? 0;
-  const isBoxOf12 = rawRequired === 12;
-  const required = isBoxOf12
-    ? promoActive
-      ? BOX_OF_12_PROMO_FLAVOR_COUNT
-      : BOX_OF_12_REGULAR_FLAVOR_COUNT
-    : rawRequired;
-  const hasFlavors = Boolean(item.flavors?.length && rawRequired > 0);
+
+  // This picker sits on every product page, so it reports the page view.
+  useEffect(() => {
+    trackProductViewed(item.name.trim(), item.variations[0]?.priceCents ?? null);
+  }, [item]);
+  // How many flavors to pick comes straight from Square (the item's
+  // "Choose your flavors" limit): 12 for a Box of 12, 24 for the Holiday
+  // Table, and so on.
+  const required = item.requiredFlavorCount ?? 0;
+  const hasFlavors = Boolean(item.flavors?.length && required > 0);
   const hasVariantChoice = !hasFlavors && item.variations.length > 1;
 
   const [selectedVariationId, setSelectedVariationId] = useState(
@@ -49,6 +48,11 @@ export default function AddToCart({
   const [quantity, setQuantity] = useState(1);
   const [justAdded, setJustAdded] = useState(false);
   const [lastAddedCount, setLastAddedCount] = useState(0);
+  // Bumped on every add, to replay the button's pop + sparkle animation.
+  const [burst, setBurst] = useState(0);
+  // Christmas version of that animation while the holiday promotion runs.
+  // Only used after a click, so server and browser never disagree on it.
+  const holiday = isPromoActive();
 
   const totalFlavorsSelected = Object.values(flavorCounts).reduce(
     (a, b) => a + b,
@@ -73,14 +77,19 @@ export default function AddToCart({
       ? `${item.name.trim()} - ${selectedVariation?.name}`
       : item.name.trim();
 
-    addItem({
+    const added = {
       itemId: item.id,
       variationId: selectedVariation?.id ?? "",
       name,
       unitPriceCents: price,
       quantity: hasFlavors ? 1 : quantity,
       flavors: hasFlavors ? flavorCounts : undefined,
-    });
+    };
+    addItem(added);
+    trackAddedToCart(added);
+    setBurst((n) => n + 1);
+    // Tells the navbar to bounce the cart count (see Navbar.tsx).
+    window.dispatchEvent(new Event(CART_ADDED_EVENT));
     setLastAddedCount(hasFlavors ? required : quantity);
     setJustAdded(true);
     setFlavorCounts({});
@@ -94,11 +103,6 @@ export default function AddToCart({
           <div className="flex items-center justify-between">
             <h2 className="flex items-center gap-2 text-sm font-medium text-maroon/60">
               Choose your flavors
-              {isBoxOf12 && !promoActive && (
-                <span className="rounded-full bg-terracotta px-2 py-0.5 text-xs font-bold tracking-wide text-background">
-                  🎉 2 FREE
-                </span>
-              )}
             </h2>
             <span className="text-sm font-semibold text-maroon">
               {totalFlavorsSelected}/{required}
@@ -107,7 +111,7 @@ export default function AddToCart({
 
           <div className="mt-3 flex flex-col gap-2">
             {item.flavors!.map((flavor) => {
-              const info = flavorInfo.find((f) => f.name === flavor);
+              const info = findFlavorInfo(flavor);
               const count = flavorCounts[flavor] ?? 0;
               return (
                 <div
@@ -216,7 +220,7 @@ export default function AddToCart({
             <span className="w-6 text-center text-maroon">{quantity}</span>
             <button
               type="button"
-              onClick={() => setQuantity((q) => q + 1)}
+              onClick={() => setQuantity((q) => Math.min(MAX_LINE_QUANTITY, q + 1))}
               className="flex h-9 w-9 items-center justify-center rounded-full border border-maroon/30 text-maroon"
             >
               +
@@ -229,20 +233,54 @@ export default function AddToCart({
         type="button"
         disabled={!canAdd}
         onClick={handleAdd}
-        className="mt-6 rounded-full bg-terracotta px-6 py-3 font-semibold text-background transition-colors hover:bg-rust disabled:cursor-not-allowed disabled:opacity-40"
+        className={`relative mt-6 w-full overflow-visible rounded-full px-6 py-3.5 font-semibold text-background transition-colors disabled:cursor-not-allowed sm:w-auto ${
+          justAdded
+            ? "bg-green-700 hover:bg-green-800"
+            : "bg-terracotta hover:bg-rust disabled:opacity-40"
+        }`}
       >
-        Add to Cart
+        {holiday && burst > 0 && (
+          <span
+            key={`shine-${burst}`}
+            aria-hidden="true"
+            className="candy-shine pointer-events-none absolute inset-0 overflow-hidden rounded-full"
+          />
+        )}
+        {/* A new key replays the pop + sparkles on every add, without
+            re-creating the button itself (which would drop keyboard focus). */}
+        <span key={burst} className={`relative inline-block ${burst > 0 ? "add-pop" : ""}`}>
+        {justAdded
+          ? `${holiday ? "🎄" : "✓"} Added!`
+          : "Add to Cart"}
+        {burst > 0 &&
+          SPARKLE_PATHS.map(([dx, dy, rot], i) => (
+            <span
+              key={i}
+              aria-hidden="true"
+              className="sparkle"
+              style={
+                {
+                  "--dx": `${dx}px`,
+                  "--dy": `${dy}px`,
+                  "--rot": `${rot}deg`,
+                } as React.CSSProperties
+              }
+            >
+              {(holiday ? HOLIDAY_GLYPHS : REGULAR_GLYPHS)[i]}
+            </span>
+          ))}
+        </span>
       </button>
 
       {justAdded && (
-        <div className="mt-4 flex items-center justify-between gap-4 rounded-2xl bg-cream px-5 py-4">
+        <div className="mt-4 flex flex-col gap-3 rounded-2xl bg-cream px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
           <span className="flex items-center gap-2 text-sm font-medium text-maroon">
             <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-terracotta text-background">
               ✓
             </span>
             Added {lastAddedCount} to cart
           </span>
-          <div className="flex shrink-0 items-center gap-4">
+          <div className="flex shrink-0 items-center justify-between gap-4">
             <Link
               href="/shop"
               className="text-sm font-medium text-maroon/60 hover:text-maroon"

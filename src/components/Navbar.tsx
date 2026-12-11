@@ -1,9 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { useCart } from "@/lib/cart-context";
+import { CART_ADDED_EVENT, useCart } from "@/lib/cart-context";
 
 const links = [
   { href: "/", label: "Home" },
@@ -32,13 +32,22 @@ function CartIcon() {
   );
 }
 
-function CartLink({ totalCount, className, onClick }: { totalCount: number; className: string; onClick?: () => void }) {
+function CartLink({ totalCount, bump, className, onClick, iconOnly = false }: { totalCount: number; bump: number; className: string; onClick?: () => void; iconOnly?: boolean }) {
   return (
-    <Link href="/cart" onClick={onClick} className={`relative ${className}`}>
+    <Link
+      href="/cart"
+      onClick={onClick}
+      aria-label={iconOnly ? `Cart, ${totalCount} item${totalCount === 1 ? "" : "s"}` : undefined}
+      className={`relative ${className}`}
+    >
       <CartIcon />
-      Cart
+      {!iconOnly && "Cart"}
       {totalCount > 0 && (
-        <span className="absolute -top-2 -right-2 flex h-5 min-w-5 items-center justify-center rounded-full bg-maroon px-1 text-xs font-bold text-cream">
+        <span
+          // A new key replays the bounce each time something is added.
+          key={bump}
+          className={`absolute -top-2 -right-2 flex h-5 min-w-5 items-center justify-center rounded-full bg-maroon px-1 text-xs font-bold text-cream ${bump > 0 ? "cart-bump" : ""}`}
+        >
           {totalCount}
         </span>
       )}
@@ -49,6 +58,13 @@ function CartLink({ totalCount, className, onClick }: { totalCount: number; clas
 export default function Navbar() {
   const [open, setOpen] = useState(false);
   const { totalCount } = useCart();
+  // Counts "added to cart" moments (from AddToCart), to bounce the badge.
+  const [bump, setBump] = useState(0);
+  useEffect(() => {
+    const onAdded = () => setBump((n) => n + 1);
+    window.addEventListener(CART_ADDED_EVENT, onAdded);
+    return () => window.removeEventListener(CART_ADDED_EVENT, onAdded);
+  }, []);
 
   return (
     <header className="sticky top-0 z-50 border-b border-maroon/10 bg-background/95 backdrop-blur">
@@ -77,11 +93,22 @@ export default function Navbar() {
             </Link>
           ))}
           <CartLink
+            bump={bump}
             totalCount={totalCount}
             className="flex items-center gap-1.5 rounded-full bg-terracotta px-4 py-2 text-sm font-semibold text-background transition-colors hover:bg-rust"
           />
         </nav>
 
+        {/* Phones: the cart stays visible next to the menu button, so shoppers
+            see the count (and its bounce) right after adding something. */}
+        <div className="flex items-center gap-3 sm:hidden">
+          <CartLink
+            bump={bump}
+            totalCount={totalCount}
+            onClick={() => setOpen(false)}
+            iconOnly
+            className="flex h-10 w-10 items-center justify-center rounded-full bg-terracotta text-background"
+          />
         <button
           type="button"
           aria-label="Toggle menu"
@@ -92,6 +119,7 @@ export default function Navbar() {
           <span className="h-0.5 w-6 bg-maroon" />
           <span className="h-0.5 w-6 bg-maroon" />
         </button>
+        </div>
       </div>
 
       {open && (
@@ -107,6 +135,7 @@ export default function Navbar() {
             </Link>
           ))}
           <CartLink
+            bump={bump}
             totalCount={totalCount}
             onClick={() => setOpen(false)}
             className="mt-2 flex items-center justify-center gap-1.5 rounded-full bg-terracotta px-4 py-2 text-sm font-semibold text-background"

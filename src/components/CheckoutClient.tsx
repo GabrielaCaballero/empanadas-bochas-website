@@ -1,12 +1,15 @@
 "use client";
 
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useCart } from "@/lib/cart-context";
 import type { EventEntry } from "@/lib/events";
 import { computeDeliveryFeeCents, type DeliveryZone } from "@/lib/delivery-pricing";
 import { formatPrice } from "@/lib/square";
-import { applyPromotions } from "@/lib/promotions";
+import {
+  applyPromotions,
+  cartHasHolidayFreeDelivery,
+} from "@/lib/promotions";
 import {
   whatsAppUrl,
   PICKUP_AREA_FULL,
@@ -15,6 +18,7 @@ import {
 import { formatWeekendDate } from "@/lib/weekend-dates";
 import type { DayOption } from "@/lib/availability";
 import FreeDeliveryProgress from "@/components/FreeDeliveryProgress";
+import { trackCheckoutStarted, trackCheckoutSubmitted } from "@/lib/analytics";
 
 type TopChoice = "pickup" | "delivery";
 type PickupChoice = "event" | "kitchen";
@@ -172,7 +176,15 @@ export default function CheckoutClient({
   taxRate: number | null;
   taxName: string | null;
 }) {
-  const { items, totalCents } = useCart();
+  const { items, totalCents, hydrated } = useCart();
+
+  // Once per visit to checkout, after the saved cart has loaded.
+  const checkoutTracked = useRef(false);
+  useEffect(() => {
+    if (!hydrated || checkoutTracked.current || items.length === 0) return;
+    trackCheckoutStarted(items);
+    checkoutTracked.current = true;
+  }, [hydrated, items]);
 
   const [topChoice, setTopChoice] = useState<TopChoice | null>(null);
   const [pickupChoice, setPickupChoice] = useState<PickupChoice | null>(null);
@@ -227,6 +239,8 @@ export default function CheckoutClient({
   // cart-context.tsx and CartClient — so there's no separate sauce math
   // here.
   const grandTotalCents = totalCents;
+  // A Holiday Table in the cart means free delivery, whatever the total.
+  const promoFreeDelivery = cartHasHolidayFreeDelivery(items);
 
   // Looked up live as the customer types their ZIP — a zone's postalCodes
   // list is the same data the price picker used to make them choose from
@@ -237,7 +251,7 @@ export default function CheckoutClient({
     return deliveryZones.find((z) => z.postalCodes.includes(zipCode));
   }, [zipCode, deliveryZones]);
   const matchedZoneFeeCents = matchedZone
-    ? computeDeliveryFeeCents(matchedZone, grandTotalCents)
+    ? computeDeliveryFeeCents(matchedZone, grandTotalCents, promoFreeDelivery)
     : null;
 
   const selection = useMemo(() => {
@@ -268,7 +282,7 @@ export default function CheckoutClient({
 
   const deliveryFeeCents =
     selection?.kind === "delivery"
-      ? computeDeliveryFeeCents(selection.zone, grandTotalCents)
+      ? computeDeliveryFeeCents(selection.zone, grandTotalCents, promoFreeDelivery)
       : 0;
   // Tax applies to the whole order Square actually builds — merchandise
   // plus the delivery line item, not just the merchandise subtotal — so
@@ -347,6 +361,7 @@ export default function CheckoutClient({
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Something went wrong");
+      trackCheckoutSubmitted(items, selection.kind);
       // Cart stays intact until payment is actually confirmed — cleared on
       // /checkout/success once Square redirects back after a real charge.
       window.location.href = data.url;
@@ -496,8 +511,14 @@ export default function CheckoutClient({
                     </span>
                   </div>
                   {/* Not shown for zones that are always free: nothing to add. */}
-                  {matchedZone.priceCents > 0 && (
-                    <FreeDeliveryProgress subtotalCents={grandTotalCents} />
+                  {promoFreeDelivery ? (
+                    <p className="rounded-2xl border border-green-200 bg-green-100 px-4 py-3 text-sm font-semibold text-green-700">
+                      🎄 Free delivery, included with your Holiday Table.
+                    </p>
+                  ) : (
+                    matchedZone.priceCents > 0 && (
+                      <FreeDeliveryProgress subtotalCents={grandTotalCents} />
+                    )
                   )}
                 </div>
               ) : (

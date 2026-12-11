@@ -149,6 +149,7 @@ export default async function CheckoutSuccessPage({
 
   return (
     <CheckoutSuccessClient
+      orderId={order.id}
       customerName={ctx.name}
       customerEmail={ctx.email}
       fulfillment={fulfillment}

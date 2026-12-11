@@ -2,11 +2,11 @@ import Image from "next/image";
 import Link from "next/link";
 import { flavorInfo } from "@/lib/flavor-info";
 import VideoHero from "@/components/VideoHero";
-import PromoSection from "@/components/PromoSection";
+import HomeHero from "@/components/HomeHero";
 import Testimonials from "@/components/Testimonials";
 import AllergenLegend, { VegBadge } from "@/components/AllergenLegend";
 
-// The promotions block turns itself off when the sale ends, so this page has
+// The holiday hero (HomeHero) turns itself off when the sale ends, so this page has
 // to be re-rendered periodically instead of frozen at build time.
 export const revalidate = 300;
 
@@ -24,46 +24,7 @@ const photos = [
 export default function Home() {
   return (
     <div className="flex flex-1 flex-col">
-      <section className="relative flex h-[85vh] min-h-[560px] w-full items-center justify-center overflow-hidden">
-        <Image
-          src="/photos/empanada-2.webp"
-          alt="Box of Empanadas Bochas empanadas"
-          fill
-          priority
-          className="object-cover"
-          sizes="100vw"
-        />
-        <div className="absolute inset-0 bg-gradient-to-b from-maroon/45 via-maroon/70 to-maroon/45" />
-
-        <div className="relative z-10 flex flex-col items-center gap-6 px-6 text-center text-cream">
-          <span className="rounded-full bg-cream/15 px-4 py-1 text-sm font-medium ring-1 ring-cream/40 backdrop-blur-sm">
-            Homemade · Argentina to NYC
-          </span>
-          <h1 className="max-w-2xl font-display text-4xl font-semibold sm:text-6xl">
-            Empanadas made the way abuela taught us
-          </h1>
-          <p className="max-w-xl text-lg text-cream/85">
-            Find us pouring beers and slinging empanadas at breweries around
-            NYC, or order ahead for pickup and delivery.
-          </p>
-          <div className="mt-4 flex flex-col gap-2 sm:flex-row">
-            <Link
-              href="/shop"
-              className="rounded-full bg-terracotta px-6 py-3 font-semibold text-background transition-colors hover:bg-rust"
-            >
-              Shop the Menu
-            </Link>
-            <Link
-              href="/events"
-              className="rounded-full border border-cream/50 px-6 py-3 font-semibold text-cream transition-colors hover:bg-cream/10"
-            >
-              Find Us This Month
-            </Link>
-          </div>
-        </div>
-      </section>
-
-      <PromoSection />
+      <HomeHero />
 
       <section className="grid w-full grid-cols-1 gap-1 sm:grid-cols-2">
         {photos.map((photo) => (

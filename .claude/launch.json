@@ -4,8 +4,24 @@
     {
       "name": "dev",
       "runtimeExecutable": "/Users/gabrielacaballero/.nvm/versions/node/v20.20.2/bin/node",
-      "runtimeArgs": ["node_modules/next/dist/bin/next", "dev"],
+      "runtimeArgs": [
+        "node_modules/next/dist/bin/next",
+        "dev"
+      ],
       "port": 3000
+    },
+    {
+      "name": "test-no-email",
+      "runtimeExecutable": "/usr/bin/env",
+      "runtimeArgs": [
+        "RESEND_API_KEY=",
+        "/Users/gabrielacaballero/.nvm/versions/node/v20.20.2/bin/node",
+        "node_modules/next/dist/bin/next",
+        "dev",
+        "-p",
+        "3002"
+      ],
+      "port": 3002
     }
   ]
 }

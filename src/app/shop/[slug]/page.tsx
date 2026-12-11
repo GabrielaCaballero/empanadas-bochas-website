@@ -9,11 +9,8 @@ import Accordion from "@/components/Accordion";
 import AllergenLegend from "@/components/AllergenLegend";
 import { sectionOf } from "@/lib/catalog-sections";
 import {
-  box12PromoPriceCents,
-  isAlfajorName,
-  isBoxOf6Name,
-  isPromoActive,
-  PROMO_NAME,
+  isGiftBoxName,
+  isHolidayTableName,
   PROMO_THROUGH_LABEL,
 } from "@/lib/promotions";
 
@@ -61,14 +58,12 @@ export default async function ProductPage({
     notFound();
   }
 
-  const listPriceCents = item.variations[0]?.priceCents ?? null;
-  const promoActive = isPromoActive();
-  const isBoxOf12 = item.requiredFlavorCount === 12;
-  const onSale = promoActive && isBoxOf12 && listPriceCents != null;
-  const currentPriceCents =
-    onSale ? box12PromoPriceCents(listPriceCents) : listPriceCents;
+  const currentPriceCents = item.variations[0]?.priceCents ?? null;
   const price = formatPrice(currentPriceCents);
-  const listPrice = onSale ? formatPrice(listPriceCents) : null;
+  // Holiday bundles only resolve here while the promotion runs (see
+  // getShopProducts), so no date check is needed.
+  const isGiftBox = isGiftBoxName(item.name);
+  const isHolidayTable = isHolidayTableName(item.name);
   const salesTax = await getActiveSalesTax();
   // Cross-sell: lead with the other side of the menu (alfajores on an
   // empanada page, empanadas on an alfajor page), then top up with more from
@@ -123,62 +118,30 @@ export default async function ProductPage({
             {item.name.trim()}
           </h1>
           <p className="mt-2 flex items-center gap-2 text-xl font-medium text-terracotta">
-            {listPrice && (
-              <s className="text-base font-normal text-maroon/50">{listPrice}</s>
-            )}
             {price ?? "Ask for pricing"}
             {price && salesTax && (
               <span className="text-sm font-normal text-maroon/50">
                 + tax
               </span>
             )}
-            {isBoxOf12 && (
-              <span className="rounded-full bg-terracotta px-3 py-1 text-sm font-bold tracking-wide text-background shadow-sm">
-                {promoActive ? "10% OFF" : "🎉 2 FREE"}
-              </span>
-            )}
           </p>
           {item.description && (
             <p className="mt-4 text-maroon/70">{item.description}</p>
           )}
-          {promoActive && (
+          {(isGiftBox || isHolidayTable) && (
             <div className="mt-4 rounded-2xl border-2 border-terracotta/30 bg-terracotta/10 px-4 py-3 text-sm font-medium text-maroon">
               <p className="font-bold uppercase tracking-wide text-terracotta">
-                ⏳ Limited time · {PROMO_NAME} special, through{" "}
-                {PROMO_THROUGH_LABEL}
+                ⏳ Holiday special · through {PROMO_THROUGH_LABEL}
               </p>
-              {isBoxOf12 && (
-                <p className="mt-1">
-                  10% off the Box of 12. Choose 12 flavors below.
-                </p>
-              )}
-              {isBoxOf6Name(item.name) && (
-                <p className="mt-1">
-                  🎁 Free alfajor with every Box of 6. You can add it in your
-                  cart.
-                </p>
-              )}
-              {isAlfajorName(item.name) && (
-                <p className="mt-1">
-                  🍪 Buy 2 alfajores, get 1 free. Mix and match flavors.
-                </p>
-              )}
-            </div>
-          )}
-          {isBoxOf12 && !promoActive && (
-            <div className="mt-4 flex items-start gap-3 rounded-2xl border-2 border-terracotta/30 bg-terracotta/10 px-4 py-3">
-              <span className="text-2xl">🎉</span>
-              <p className="text-sm font-medium text-maroon">
-                <span className="font-bold text-terracotta">
-                  Buy 12, get 2 free
-                </span>{" "}
-                — you get 14 empanadas total, still charged the Box of 12
-                price. Choose all 14 flavors below.
+              <p className="mt-1">
+                {isHolidayTable
+                  ? "🎄 24 empanadas + 6 gift alfajores, and delivery is free. Choose your 24 empanada flavors below; we pick the alfajores."
+                  : "🎁 12 empanadas + 3 gift alfajores. Choose your 12 empanada flavors below; we pick the alfajores."}
               </p>
             </div>
           )}
 
-          <AddToCart item={item} promoActive={promoActive} />
+          <AddToCart item={item} />
 
           <div className="mt-10">
             {item.flavors && (

@@ -9,7 +9,7 @@ export type FlavorInfo = {
   vegetarian?: boolean;
   // Allergens actually present in THIS filling, for the per-flavor tags next
   // to the ingredient list. Every flavor's dough is wheat, so "wheat" is on
-  // all eight — this isn't about the universal egg-wash brushed on every
+  // all of them — this isn't about the universal egg-wash brushed on every
   // empanada before baking (that stays a blanket note in AllergenLegend);
   // "egg" here means egg is an actual filling ingredient, which today is
   // just the hard-boiled egg in Beef Malbec. "dairy" means a filling
@@ -57,7 +57,7 @@ export const flavorInfo: FlavorInfo[] = [
   },
   {
     name: "Spinach White",
-    image: "/menu/spinach-white.webp",
+    image: "/menu/spinach-white-2.webp",
     description:
       "Spinach folded into a rich béchamel sauce with mozzarella and a touch of Parmesan and nutmeg. Comforting, earthy, and delicious.",
     ingredients:
@@ -92,4 +92,34 @@ export const flavorInfo: FlavorInfo[] = [
       "Beef, bacon, cheddar cheese, empanada dough (wheat flour, butter).",
     allergens: ["wheat", "dairy"],
   },
+  {
+    name: "Humita",
+    image: "/menu/humita-2.webp",
+    description:
+      "Sweet corn meets melty cheese, with onion and red bell pepper for the perfect bite. Our newest flavor, and it's vegetarian.",
+    // Built from the description; confirm the full list (and which dough)
+    // with the kitchen.
+    ingredients:
+      "Sweet corn, cheese, onion, red bell pepper, empanada dough (wheat flour, salt, sunflower oil).",
+    vegetarian: true,
+    allergens: ["wheat", "dairy"],
+  },
 ];
+
+// Square's flavor names don't always match ours word for word ("White
+// Spinach" in Square, "Spinach White" here), so names are compared ignoring
+// case, punctuation and word order.
+function nameKey(name: string): string {
+  return name
+    .toLowerCase()
+    .replace(/&/g, " and ")
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean)
+    .sort()
+    .join(" ");
+}
+
+export function findFlavorInfo(name: string): FlavorInfo | undefined {
+  const key = nameKey(name);
+  return flavorInfo.find((f) => nameKey(f.name) === key);
+}

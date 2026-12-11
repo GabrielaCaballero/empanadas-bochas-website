@@ -1,11 +1,13 @@
 "use client";
 
 import Image from "next/image";
-import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { CatalogItem } from "@/lib/square";
 import { sectionOf } from "@/lib/catalog-sections";
 import ProductGrid from "@/components/ProductGrid";
+import { Snow } from "@/components/HolidayDecor";
+import { useEffect } from "react";
+import { trackShopTab } from "@/lib/analytics";
 
 type Tab = "savory" | "sweet";
 
@@ -49,11 +51,12 @@ const TABS: {
 export default function ShopTabs({
   items,
   hasTax,
-  promoActive,
+  festive = false,
 }: {
   items: CatalogItem[];
   hasTax: boolean;
-  promoActive: boolean;
+  // Holiday promotion running: snow falls over the banner.
+  festive?: boolean;
 }) {
   // The URL is the source of truth, so /shop?type=sweet (the old /alfajores
   // redirect, or a shared link) opens on Sweet and back/forward just work.
@@ -63,6 +66,10 @@ export default function ShopTabs({
   function choose(next: Tab) {
     router.replace(`/shop?type=${next}`, { scroll: false });
   }
+
+  useEffect(() => {
+    trackShopTab(tab);
+  }, [tab]);
 
   const section = tab === "savory" ? "empanadas" : "alfajores";
   const visible = items.filter((i) => sectionOf(i) === section);
@@ -125,6 +132,7 @@ export default function ShopTabs({
             />
           </div>
         )}
+        {festive && <Snow />}
         <div
           className={`relative p-5 sm:max-w-[42%] sm:p-8 ${
             active.imageKind === "photo" ? "pt-12" : "pt-3"
@@ -140,22 +148,13 @@ export default function ShopTabs({
       </div>
 
       {visible.length > 0 ? (
-        <ProductGrid items={visible} hasTax={hasTax} promoActive={promoActive} />
+        <ProductGrid items={visible} hasTax={hasTax} />
       ) : (
         <p className="mt-10 text-maroon/70">
           Nothing here right now. Check back soon.
         </p>
       )}
 
-      <div className="mt-10 flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-maroon/10 pt-6 text-sm">
-        <span className="font-medium text-maroon/60">Also from us:</span>
-        <Link
-          href="/catering"
-          className="font-semibold text-terracotta hover:text-rust"
-        >
-          Catering &amp; private events →
-        </Link>
-      </div>
     </>
   );
 }

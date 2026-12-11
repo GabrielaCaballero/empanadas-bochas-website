@@ -1,61 +1,58 @@
 # Limited-time promotions
 
-All promotion rules and dates live in **`src/lib/promotions.ts`**. Nothing else
-needs editing to start, change, or stop a promotion.
+The dates and the rules live in **`src/lib/promotions.ts`**. The bundles'
+prices and "how many flavors to pick" live in **Square**.
 
-## Current promotion: Thanksgiving (Nov 11 to Nov 30, 2026)
+## Current promotion: Holiday (Dec 11 through Dec 31, 2026)
 
-| Deal | How it works |
-| --- | --- |
-| 10% off the Box of 12 | $60.00 becomes $54.00. The usual "buy 12, get 2 free" is paused while it runs: customers pick **12** flavors, not 14. |
-| Free alfajor with a Box of 6 | One free alfajor per **Box of 6** (two boxes earn two). Only the Box of 6 counts: not the Box of 12, boxes of 3, or singles. |
-| Buy 2 alfajores, get 1 free | Every group of 3 alfajores has one free (the cheapest). Alfajores already free from the empanada deal don't count toward this one. |
+| Bundle | Price | What's in it |
+| --- | --- | --- |
+| Gift Box | $60 | 12 empanadas (customer picks) + 3 gift alfajores (bakery picks) |
+| Holiday Table | $110 | 24 empanadas (customer picks) + 6 gift alfajores (bakery picks) + **free delivery** |
 
-The three deals can combine. The free-delivery threshold ($120) is measured on
-the price **before** discounts, so a sale never costs anyone free delivery. Tax
-is charged on the discounted amount.
+- Both are real items in Square ("Gift Box", "Holiday Table"), linked to the
+  same "Choose your flavors" list as the boxes, with 12 and 24 as the number
+  of flavors to pick. Change their price or photo in Square as usual.
+- While the promotion runs they lead the shop's Savory tab, and the home
+  page's first screen (`src/components/HomeHero.tsx`) features them, with
+  falling snow and twinkling lights. The shop gets lights across the top and
+  snow on its banner, and "Add to Cart" bursts Christmas sparkles
+  (`src/components/HolidayDecor.tsx`, styles in `globals.css`).
+- Any cart with a Holiday Table gets free delivery, even though $110 is under
+  the usual $120 threshold.
 
 ## When it ends
 
-`PROMO_END` is **exclusive** and in New York time: `2026-12-01T00:00:00-05:00`
-means the sale runs through the last second of Nov 30. After that, with no code
-change:
+`PROMO_END` is **exclusive** and in New York time: `2027-01-01T00:00:00-05:00`
+means that on Jan 1 the site goes back to normal (last day of the bundles is
+Dec 31). From then on, with no code change:
 
-- the "Limited time promotions" section (home) and strip (shop) disappear
-- badges and sale prices disappear
-- the Box of 12 goes back to "14 empanadas for the 12 price" (`2 FREE`)
-- the checkout stops adding discounts
+- the bundles disappear from the shop (their pages return "not found")
+- the home page goes back to its regular hero, and the snow, lights and
+  Christmas sparkles disappear
+- a cart that still holds a bundle is refused at checkout, with a message
+- free delivery goes back to "$120 or more"
 
-Pages refresh themselves within 5 minutes of the end time.
+You can also archive the two items in Square afterwards to keep the catalog tidy.
 
-## How it works
+## Box of 12
 
-- **Shop, product pages:** show sale prices and badges (server-rendered from `isPromoActive()`).
-- **Cart and checkout pages:** show the discounts live, using `applyPromotions()`.
-- **Checkout API (`/api/checkout`):** recomputes the discounts on the server from
-  the cart and sends them to Square as named order discounts
-  (e.g. "Thanksgiving: 10% off Box of 12"). This is what customers are really
-  charged; the browser only previews it. Square takes discounts off before
-  computing tax.
-- **Receipts:** the confirmation page, email, and PDF show each discount as its own line.
-
-### Carts that span a promotion start or end
-
-A Box of 12 added under one set of rules (12 flavors) and checked out under the
-other (14) is flagged in the cart ("remove it and add it again") and rejected
-by the checkout API, so nobody is charged a surprising amount.
+Since Dec 11, 2026 the Box of 12 is a plain 12 empanadas for $60 (the old
+"buy 12, get 2 free" is gone). A cart saved before that with a 14-flavor Box of
+12 is flagged ("re-add your Box of 12") and refused at checkout.
 
 ## Starting a new promotion
 
 1. Change `PROMO_NAME`, `PROMO_START`, `PROMO_END`, and `PROMO_THROUGH_LABEL`.
-2. For different deals, edit the rules in `applyPromotions()` and the wording in
-   `src/components/PromoSection.tsx` (the `DEALS` list).
-3. Test with a few carts; the sandbox checkout (`SQUARE_CHECKOUT_ENV=sandbox`)
-   shows exactly what Square would charge.
+2. Put the wording in `src/components/HomeHero.tsx` (the `BUNDLES` list).
+3. For discounts taken off at checkout (like Thanksgiving 2026's 10% off and
+   free alfajores, see git history), add them in `applyPromotions()`: the
+   cart, checkout page and checkout API already show and charge whatever it
+   returns, as named Square discounts.
 
 ## Known limits
 
-- Items are recognized **by name** ("alfajor", "box of 12"), like the rest of the
-  shop, because the Square catalog has no categories. Renaming those items in
-  Square could stop a deal from applying.
+- Items are recognized **by name** ("gift box", "holiday table", "box of 12",
+  "alfajor"), because the Square catalog has no categories. Renaming those
+  items in Square could stop a rule from applying.
 - The checkout API trusts the prices the cart sends (same as before promotions).
