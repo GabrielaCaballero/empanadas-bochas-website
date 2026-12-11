@@ -105,6 +105,8 @@ export async function getCatalogItems(): Promise<CatalogItem[]> {
     const nameLower: string = itemData.name?.toLowerCase() ?? "";
     if (nameLower.includes("pizza") || nameLower.includes("slice")) continue;
     if (nameLower.includes("event pop up")) continue;
+    // Catering is booked through the /catering inquiry form, not the cart.
+    if (nameLower.includes("catering")) continue;
 
     const imageId: string | undefined = itemData.image_ids?.[0];
     const imageUrl = imageId ? (imageUrlsById.get(imageId) ?? null) : null;

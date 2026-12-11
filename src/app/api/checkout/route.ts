@@ -5,6 +5,8 @@ import {
   SquareApiError,
 } from "@/lib/square";
 import { buildSquareLineItems } from "@/lib/order-summary";
+import { priceCart } from "@/lib/checkout-validation";
+import { getShopProducts } from "@/lib/shop-products";
 import { getUpcomingEvents } from "@/lib/events";
 import { getDeliveryZones, computeDeliveryFeeCents } from "@/lib/delivery-pricing";
 import { encodeCheckoutContext, type CheckoutContext } from "@/lib/checkout-context";
@@ -13,7 +15,13 @@ import type { CartLineItem } from "@/lib/cart-context";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { formatWeekendDate } from "@/lib/weekend-dates";
 import { getWeekendOptions } from "@/lib/availability";
-import { applyPromotions, boxOf12NeedsReselect } from "@/lib/promotions";
+import {
+  applyPromotions,
+  boxOf12NeedsReselect,
+  cartHasHolidayFreeDelivery,
+  isHolidayBundleName,
+  isPromoActive,
+} from "@/lib/promotions";
 
 type Fulfillment =
   | { kind: "event"; eventDate: string; venue: string }
@@ -22,7 +30,9 @@ type Fulfillment =
 
 type RequestBody = {
   items: CartLineItem[];
-  totalCents: number; // grand total BEFORE any delivery fee
+  // The browser's own subtotal. Ignored: the server recomputes it from the
+  // Square catalog (see priceCart).
+  totalCents?: number;
   customerName: string;
   customerEmail: string;
   customerPhone: string;
@@ -51,18 +61,24 @@ export async function POST(request: Request) {
 
   const body: RequestBody = await request.json();
   const {
-    items,
-    totalCents,
+    items: requestedItems,
     customerName,
     customerEmail,
     customerPhone,
     fulfillment,
   } = body;
 
-  if (!items?.length) {
+  if (!requestedItems?.length) {
     return NextResponse.json({ error: "Cart is empty" }, { status: 400 });
   }
-  if (!customerName || !customerEmail || !customerPhone) {
+  if (
+    typeof customerName !== "string" ||
+    typeof customerEmail !== "string" ||
+    typeof customerPhone !== "string" ||
+    !customerName.trim() ||
+    !customerEmail.trim() ||
+    !customerPhone.trim()
+  ) {
     return NextResponse.json(
       { error: "Missing customer contact info" },
       { status: 400 },
@@ -85,10 +101,27 @@ export async function POST(request: Request) {
     );
   }
 
-  // A Box of 12 picked under the other promo rules (12 flavors vs 14) is a
-  // cart left over from before/after a promotion started or ended; ask them
-  // to re-pick rather than charge a surprising amount.
-  if (items.some((i) => boxOf12NeedsReselect(i))) {
+  // A Box of 12 with 14 flavors is a cart left over from the old "buy 12,
+  // get 2 free" days; ask them to re-pick rather than charge a surprising
+  // amount.
+  if (customerName.trim().length > 100) {
+    return NextResponse.json(
+      { error: "That name is too long — please shorten it." },
+      { status: 400 },
+    );
+  }
+  const phoneDigits = customerPhone.replace(/\D/g, "");
+  if (phoneDigits.length < 10 || phoneDigits.length > 15) {
+    return NextResponse.json(
+      {
+        error:
+          "That phone number looks incomplete — please include the area code.",
+      },
+      { status: 400 },
+    );
+  }
+
+  if (requestedItems.some((i) => boxOf12NeedsReselect(i))) {
     return NextResponse.json(
       {
         error:
@@ -97,6 +130,38 @@ export async function POST(request: Request) {
       { status: 400 },
     );
   }
+
+  // Holiday bundles left in a cart after the promotion ended.
+  if (
+    !isPromoActive() &&
+    requestedItems.some((i) => isHolidayBundleName(String(i?.name ?? "")))
+  ) {
+    return NextResponse.json(
+      {
+        error:
+          "Our holiday bundles are no longer available. Please remove them from your cart.",
+      },
+      { status: 400 },
+    );
+  }
+
+  // Never trust the browser's prices, names or flavor counts: every line is
+  // rebuilt from the real Square catalog (the same products the shop shows).
+  let catalog;
+  try {
+    catalog = await getShopProducts();
+  } catch (err) {
+    console.error("Catalog fetch failed at checkout", err);
+    return NextResponse.json(
+      { error: "We couldn't start checkout right now. Please try again in a moment." },
+      { status: 502 },
+    );
+  }
+  const priced = priceCart(requestedItems, catalog);
+  if (!priced.ok) {
+    return NextResponse.json({ error: priced.error }, { status: 400 });
+  }
+  const items = priced.items;
 
   const lineItems = buildSquareLineItems(items);
   // Computed here, on the server, from the cart lines: the browser's view of
@@ -185,7 +250,11 @@ export async function POST(request: Request) {
       );
     }
 
-    const feeCents = computeDeliveryFeeCents(zone, totalCents);
+    const feeCents = computeDeliveryFeeCents(
+      zone,
+      priced.subtotalCents,
+      cartHasHolidayFreeDelivery(items),
+    );
     lineItems.push({
       name: `Delivery: ${zone.neighborhood}, ${zone.borough} — ${formatWeekendDate(fulfillment.date)}`,
       quantity: 1,

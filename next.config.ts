@@ -14,6 +14,23 @@ const nextConfig: NextConfig = {
   // so every visit re-downloaded them. A month is long enough to make repeat
   // visits fast; if a photo is ever replaced, give the new file a new name so
   // browsers don't keep showing the old one.
+  // PostHog analytics (src/instrumentation-client.ts) sends its data to
+  // /ingest on our own domain, forwarded here to PostHog's US servers, so ad
+  // blockers that block posthog.com don't hide most visitors.
+  async rewrites() {
+    return [
+      {
+        source: "/ingest/static/:path*",
+        destination: "https://us-assets.i.posthog.com/static/:path*",
+      },
+      {
+        source: "/ingest/:path*",
+        destination: "https://us.i.posthog.com/:path*",
+      },
+    ];
+  },
+  // Required by PostHog's forwarding above.
+  skipTrailingSlashRedirect: true,
   async headers() {
     return [
       {

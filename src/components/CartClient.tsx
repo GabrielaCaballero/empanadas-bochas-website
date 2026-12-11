@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -10,11 +11,12 @@ import {
 } from "@/lib/cart-context";
 import { formatPrice } from "@/lib/square";
 import { whatsAppUrl } from "@/lib/business-info";
+import { trackCartViewed } from "@/lib/analytics";
 import {
   applyPromotions,
   boxOf12NeedsReselect,
-  isPromoActive,
-  PROMO_NAME,
+  cartHasHolidayFreeDelivery,
+  isHolidayBundleName,
   PROMO_THROUGH_LABEL,
 } from "@/lib/promotions";
 
@@ -27,13 +29,6 @@ type SauceVariation = {
 type Product = {
   name: string;
   imageUrl: string | null;
-};
-
-type AlfajorOption = {
-  id: string;
-  variationId: string;
-  name: string;
-  priceCents: number;
 };
 
 type SuggestedProduct = {
@@ -154,7 +149,6 @@ export default function CartClient({
   sauceVariations,
   productsById,
   suggestedProduct,
-  alfajorOptions,
   taxRate,
   taxName,
 }: {
@@ -162,7 +156,6 @@ export default function CartClient({
   sauceVariations: SauceVariation[];
   productsById: Record<string, Product>;
   suggestedProduct: SuggestedProduct | null;
-  alfajorOptions: AlfajorOption[];
   taxRate: number | null;
   taxName: string | null;
 }) {
@@ -173,7 +166,16 @@ export default function CartClient({
     updateQuantity,
     setItemSauceCount,
     totalCents,
+    hydrated,
   } = useCart();
+
+  // Once per visit to the cart, after the saved cart has loaded.
+  const cartTracked = useRef(false);
+  useEffect(() => {
+    if (!hydrated || cartTracked.current) return;
+    trackCartViewed(items);
+    cartTracked.current = true;
+  }, [hydrated, items]);
 
   // Extra sauces bought beyond the free allotment are just a normal,
   // separately-priced cart item (same shape as any other product) rather
@@ -192,28 +194,12 @@ export default function CartClient({
   const discountedCents = totalCents - promo.totalDiscountCents;
   const taxCents = taxRate ? Math.round(discountedCents * taxRate) : 0;
   const grandTotalCents = discountedCents + taxCents;
-  const promoOn = isPromoActive();
-  // A Box of 12 left in the cart from before/after a promotion changed.
+  const hasHolidayBundle = items.some((i) => isHolidayBundleName(i.name));
+  const holidayFreeDelivery = cartHasHolidayFreeDelivery(items);
+  // A Box of 12 left in the cart from the old "buy 12, get 2 free" (14 flavors).
   const staleBoxIds = new Set(
     items.filter((i) => boxOf12NeedsReselect(i)).map((i) => i.id),
   );
-
-  function addAlfajor(option: AlfajorOption) {
-    const existing = items.find(
-      (i) => i.itemId === option.id && i.variationId === option.variationId,
-    );
-    if (existing) {
-      updateQuantity(existing.id, existing.quantity + 1);
-    } else {
-      addItem({
-        itemId: option.id,
-        variationId: option.variationId,
-        name: option.name,
-        unitPriceCents: option.priceCents,
-        quantity: 1,
-      });
-    }
-  }
 
   function addOrIncrementSauce(variation: SauceVariation) {
     if (!sauceItemId) return;
@@ -285,11 +271,6 @@ export default function CartClient({
               </p>
               <h2 className="mt-0.5 flex items-center gap-2 font-display text-xl font-semibold text-maroon">
                 {suggestedProduct.name}
-                {/box of 12/i.test(suggestedProduct.name) && (
-                  <span className="rounded-full bg-terracotta px-2 py-0.5 text-xs font-bold tracking-wide text-background">
-                    {promoOn ? "10% OFF" : "🎉 2 FREE"}
-                  </span>
-                )}
               </h2>
               {suggestedProduct.priceCents != null && (
                 <p className="mt-1 font-medium text-terracotta">
@@ -326,38 +307,6 @@ export default function CartClient({
 
       <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="flex flex-col gap-6">
-          {promo.active &&
-            (promo.unclaimedFreeAlfajors > 0 || promo.oneMoreAlfajorIsFree) &&
-            alfajorOptions.length > 0 && (
-              <div className="rounded-3xl border-2 border-terracotta/40 bg-terracotta/10 p-5">
-                <p className="font-display text-lg font-semibold text-maroon">
-                  {promo.unclaimedFreeAlfajors > 0
-                    ? `🎁 You've earned ${
-                        promo.unclaimedFreeAlfajors === 1
-                          ? "a free alfajor"
-                          : `${promo.unclaimedFreeAlfajors} free alfajores`
-                      }!`
-                    : "🍪 One more alfajor and it's free!"}
-                </p>
-                <p className="mt-1 text-sm text-maroon/70">
-                  {promo.unclaimedFreeAlfajors > 0
-                    ? `${PROMO_NAME} special: a free alfajor with every Box of 6. Pick your flavor and it's added for free.`
-                    : `${PROMO_NAME} special: buy 2 alfajores, get 1 free. Add one more and its price comes off automatically.`}
-                </p>
-                <div className="mt-3 flex flex-wrap gap-2">
-                  {alfajorOptions.map((option) => (
-                    <button
-                      key={option.id}
-                      type="button"
-                      onClick={() => addAlfajor(option)}
-                      className="rounded-full bg-terracotta px-4 py-2 text-sm font-semibold text-background transition-colors hover:bg-rust"
-                    >
-                      + {option.name}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
 
           <ul className="flex flex-col gap-3">
             {items.map((item) => (
@@ -529,9 +478,10 @@ export default function CartClient({
             <span>Total</span>
             <span>{formatPrice(grandTotalCents)}</span>
           </div>
-          {promo.active && (
+          {hasHolidayBundle && (
             <p className="mt-3 text-xs text-maroon/60">
-              Limited time promotions, through {PROMO_THROUGH_LABEL}.
+              Holiday bundles available through {PROMO_THROUGH_LABEL}.
+              {holidayFreeDelivery && " Delivery is free with your Holiday Table."}
             </p>
           )}
           {staleBoxIds.size > 0 ? (

@@ -32,6 +32,8 @@ type CartContextValue = {
   totalCents: number;
   totalCount: number;
   totalEmpanadaCount: number;
+  // False until the saved cart has been read from this browser's storage.
+  hydrated: boolean;
 };
 
 const CartContext = createContext<CartContextValue | null>(null);
@@ -42,18 +44,9 @@ type StoredCart = {
   items: CartLineItem[];
 };
 
-// The free-sauce perk scales with how many empanadas are IN A GIVEN BOX —
-// Box of 3 → 2 sauces, Box of 6 → 4, Box of 12(+2 promo) → 6, and any
-// single empanada still gets to pick 1. Applied per cart item (not pooled
-// across the cart) so it can be shown as a sub-picker grouped under each
-// box, per the business's request.
-export function sauceAllotmentForCount(empanadaCount: number): number {
-  if (empanadaCount >= 12) return 6;
-  if (empanadaCount >= 6) return 4;
-  if (empanadaCount >= 3) return 2;
-  if (empanadaCount >= 1) return 1;
-  return 0;
-}
+// Lives in cart-rules.ts so the checkout API (server) can use the same rule.
+import { MAX_LINE_QUANTITY, sauceAllotmentForCount } from "./cart-rules";
+export { sauceAllotmentForCount };
 
 export function itemEmpanadaCount(item: CartLineItem): number {
   if (!item.flavors) return 0;
@@ -62,6 +55,21 @@ export function itemEmpanadaCount(item: CartLineItem): number {
 
 export function itemSauceAllotment(item: CartLineItem): number {
   return sauceAllotmentForCount(itemEmpanadaCount(item));
+}
+
+// Fired on window when a product is added, so the navbar can animate.
+export const CART_ADDED_EVENT = "cart:item-added";
+
+// The cart as saved in this browser, read directly (not through React state).
+// Used by the order confirmation page to record what was bought before it
+// empties the cart.
+export function readSavedCart(): CartLineItem[] {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    return raw ? ((JSON.parse(raw) as StoredCart).items ?? []) : [];
+  } catch {
+    return [];
+  }
 }
 
 export function CartProvider({ children }: { children: ReactNode }) {
@@ -103,7 +111,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
   function updateQuantity(id: string, quantity: number) {
     setItems((prev) =>
-      prev.map((i) => (i.id === id ? { ...i, quantity: Math.max(1, quantity) } : i)),
+      prev.map((i) => (i.id === id ? { ...i, quantity: Math.min(MAX_LINE_QUANTITY, Math.max(1, quantity)) } : i)),
     );
   }
 
@@ -163,6 +171,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
         totalCents,
         totalCount,
         totalEmpanadaCount,
+        hydrated,
       }}
     >
       {children}
