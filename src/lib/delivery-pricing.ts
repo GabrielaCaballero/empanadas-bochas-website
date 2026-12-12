@@ -72,7 +72,12 @@ export async function getDeliveryZones(): Promise<DeliveryZone[]> {
       const boroughCell = row[boroughCol]?.trim();
       if (boroughCell) currentBorough = boroughCell;
 
-      const neighborhood = row[neighborhoodCol]?.trim();
+      // "Middle Village/ Maspeth /Forest Hills" → "Middle Village / Maspeth /
+      // Forest Hills": even spacing around slashes, however the sheet has it.
+      const neighborhood = row[neighborhoodCol]
+        ?.replace(/\s*\/\s*/g, " / ")
+        .replace(/\s+/g, " ")
+        .trim();
       const postalCodes = (row[postalCol] ?? "")
         .split("/")
         .map((code) => code.trim())

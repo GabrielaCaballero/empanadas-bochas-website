@@ -3,7 +3,7 @@
 The dates and the rules live in **`src/lib/promotions.ts`**. The bundles'
 prices and "how many flavors to pick" live in **Square**.
 
-## Current promotion: Holiday (Dec 11 through Dec 31, 2026)
+## Current promotion: Holiday (Dec 11, 2026 through Jan 1, 2027)
 
 | Bundle | Price | What's in it |
 | --- | --- | --- |
@@ -23,9 +23,9 @@ prices and "how many flavors to pick" live in **Square**.
 
 ## When it ends
 
-`PROMO_END` is **exclusive** and in New York time: `2027-01-01T00:00:00-05:00`
-means that on Jan 1 the site goes back to normal (last day of the bundles is
-Dec 31). From then on, with no code change:
+`PROMO_END` is **exclusive** and in New York time: `2027-01-02T00:00:00-05:00`
+means that on Jan 2 the site goes back to normal (last day of the bundles is
+Jan 1). From then on, with no code change:
 
 - the bundles disappear from the shop (their pages return "not found")
 - the home page goes back to its regular hero, and the snow, lights and

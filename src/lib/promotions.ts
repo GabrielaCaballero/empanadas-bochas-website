@@ -14,15 +14,15 @@
 export const PROMO_NAME = "Holiday";
 
 // Both are America/New_York midnight (EST, UTC-5). The end is EXCLUSIVE:
-// on Jan 1 00:00 the site goes back to normal (no bundles, no promo block),
-// so the last day of the promotion is Dec 31.
+// on Jan 2 00:00 the site goes back to normal (no bundles, no promo block),
+// so the last day of the promotion is Jan 1 (New Year's Day).
 export const PROMO_START = new Date("2026-12-11T00:00:00-05:00");
-export const PROMO_END = new Date("2027-01-01T00:00:00-05:00");
-// What the site says out loud ("through Dec 31"); keep in sync with PROMO_END.
-export const PROMO_THROUGH_LABEL = "Dec 31";
+export const PROMO_END = new Date("2027-01-02T00:00:00-05:00");
+// What the site says out loud ("through Jan 1"); keep in sync with PROMO_END.
+export const PROMO_THROUGH_LABEL = "Jan 1";
 // Last day (New York date, "YYYY-MM-DD") a holiday bundle can be picked up
-// or delivered: the bundles are for the holidays, so no January dates.
-export const PROMO_LAST_DAY = "2026-12-31";
+// or delivered: the bundles are for the holidays, so nothing after Jan 1.
+export const PROMO_LAST_DAY = "2027-01-01";
 
 export function isPromoActive(now: Date = new Date()): boolean {
   return now >= PROMO_START && now < PROMO_END;

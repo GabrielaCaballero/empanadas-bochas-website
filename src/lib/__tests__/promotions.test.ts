@@ -24,12 +24,13 @@ describe("holiday promotion dates", () => {
   it("starts at midnight Dec 11 New York time", () => {
     expect(isPromoActive(PROMO_START)).toBe(true);
   });
-  it("is still on during the last minute of Dec 31", () => {
+  it("is still on during the last minute of Jan 1", () => {
     expect(isPromoActive(ny("2026-12-31T23:59:59"))).toBe(true);
+    expect(isPromoActive(ny("2027-01-01T23:59:59"))).toBe(true);
   });
   it("ends exactly at midnight Jan 1 New York time", () => {
     expect(isPromoActive(PROMO_END)).toBe(false);
-    expect(isPromoActive(ny("2027-01-01T00:00:00"))).toBe(false);
+    expect(isPromoActive(ny("2027-01-02T00:00:00"))).toBe(false);
   });
   it("is off later in January", () => {
     expect(isPromoActive(ny("2027-01-15T12:00:00"))).toBe(false);
