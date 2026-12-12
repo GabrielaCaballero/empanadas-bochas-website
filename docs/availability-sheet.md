@@ -1,6 +1,11 @@
-# Weekend availability (Google Sheet tab)
+# Delivery and pickup days (Google Sheet tab)
 
-Kitchen pickup and delivery are weekend-only. Which weekend days are
+Kitchen pickup and delivery are offered on **weekends**, plus any **weekday
+that has its own row in the sheet** (holidays like Dec 24 or Dec 31). To open
+a weekday, add a row with its date and hours; to close a weekend day, mark it
+`No`. Weekdays without a row are never offered.
+
+Kitchen pickup and delivery were originally weekend-only. Which weekend days are
 actually open is controlled from the **Sheet3** tab of the same Google
 Sheet that holds the events and delivery prices (published to the web, gid
 `847530003`). Changes show up on the website within about 5 minutes.

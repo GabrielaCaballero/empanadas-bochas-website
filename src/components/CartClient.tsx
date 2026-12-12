@@ -1,5 +1,8 @@
 "use client";
 
+import DeliveryEstimate from "@/components/DeliveryEstimate";
+import type { DeliveryZone } from "@/lib/delivery-pricing";
+
 import { useEffect, useRef } from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -151,7 +154,11 @@ export default function CartClient({
   suggestedProduct,
   taxRate,
   taxName,
+  deliveryZones,
+  deliverySchedule,
 }: {
+  deliveryZones: DeliveryZone[];
+  deliverySchedule: string;
   sauceItemId: string | null;
   sauceVariations: SauceVariation[];
   productsById: Record<string, Product>;
@@ -196,6 +203,9 @@ export default function CartClient({
   const grandTotalCents = discountedCents + taxCents;
   const hasHolidayBundle = items.some((i) => isHolidayBundleName(i.name));
   const holidayFreeDelivery = cartHasHolidayFreeDelivery(items);
+  const samePrice = sauceVariations.every(
+    (v) => v.priceCents === sauceVariations[0]?.priceCents,
+  );
   // A Box of 12 left in the cart from the old "buy 12, get 2 free" (14 flavors).
   const staleBoxIds = new Set(
     items.filter((i) => boxOf12NeedsReselect(i)).map((i) => i.id),
@@ -404,38 +414,34 @@ export default function CartClient({
             ))}
           </ul>
 
+          {/* Extra sauces: one quiet line, not a whole card. The price is
+              said once when every sauce costs the same. */}
           {sauceItemId && sauceVariations.length > 0 && (
-            <div className="rounded-3xl bg-cream p-6">
-              <h2 className="font-display text-lg font-semibold text-maroon">
-                Add extra sauces
-              </h2>
-              <p className="mt-1 text-sm text-maroon/70">
-                Want more on the side? Add extra sauces here, on top of the
-                free ones that come with your boxes.
-              </p>
-
-              <div className="mt-4 flex flex-col gap-2">
-                {sauceVariations.map((variation) => (
-                  <div
-                    key={variation.id}
-                    className="flex items-center justify-between rounded-xl bg-background px-4 py-2"
-                  >
-                    <span className="text-maroon">
-                      {variation.name}
-                      <span className="ml-2 text-sm text-maroon/50">
-                        {formatPrice(variation.priceCents)}
-                      </span>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-1 text-sm text-maroon/70">
+              <span>
+                Extra sauce?
+                {samePrice && (
+                  <span className="text-maroon/50">
+                    {" "}
+                    {formatPrice(sauceVariations[0].priceCents)} each
+                  </span>
+                )}
+              </span>
+              {sauceVariations.map((variation) => (
+                <button
+                  key={variation.id}
+                  type="button"
+                  onClick={() => addOrIncrementSauce(variation)}
+                  className="rounded-full border border-maroon/20 px-3 py-1 text-sm font-medium text-maroon transition-colors hover:border-terracotta hover:text-terracotta"
+                >
+                  + {variation.name}
+                  {!samePrice && (
+                    <span className="ml-1 text-maroon/50">
+                      {formatPrice(variation.priceCents)}
                     </span>
-                    <button
-                      type="button"
-                      onClick={() => addOrIncrementSauce(variation)}
-                      className="rounded-full border border-terracotta px-4 py-1.5 text-sm font-semibold text-terracotta transition-colors hover:bg-terracotta hover:text-background"
-                    >
-                      + Add
-                    </button>
-                  </div>
-                ))}
-              </div>
+                  )}
+                </button>
+              ))}
             </div>
           )}
 
@@ -478,10 +484,15 @@ export default function CartClient({
             <span>Total</span>
             <span>{formatPrice(grandTotalCents)}</span>
           </div>
+          <DeliveryEstimate
+            zones={deliveryZones}
+            subtotalCents={totalCents}
+            promoFreeDelivery={holidayFreeDelivery}
+            schedule={deliverySchedule}
+          />
           {hasHolidayBundle && (
             <p className="mt-3 text-xs text-maroon/60">
               Holiday bundles available through {PROMO_THROUGH_LABEL}.
-              {holidayFreeDelivery && " Delivery is free with your Holiday Table."}
             </p>
           )}
           {staleBoxIds.size > 0 ? (

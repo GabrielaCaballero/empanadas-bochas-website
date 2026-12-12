@@ -1,13 +1,15 @@
 import { parseCsv } from "./csv";
 import { getEvents } from "./events";
-import { getBookableWeekendDates } from "./weekend-dates";
+import { getBookableDates, isWeekend } from "./weekend-dates";
 
 // The "availability" tab (Sheet3) of the same published Google Sheet that
-// holds events and delivery pricing. One row per weekend day, columns:
+// holds events and delivery pricing. One row per day, columns:
 //   Date | Delivery | Kitchen Pickup | Pickup Hours | Delivery Hours
 // "No" in Delivery / Kitchen Pickup closes that option for that day; blank
 // or "Yes" leaves it open. Hours are free text shown to the customer
-// (e.g. "11am – 3pm"). A weekend day missing from the sheet — or the whole
+// (e.g. "11am – 3pm"). A weekday row (e.g. Christmas Eve) ADDS that day:
+// weekdays are only offered when the sheet lists them. A weekend day
+// missing from the sheet — or the whole
 // tab being empty/unreachable — just means "open", so a sheet problem can
 // never silently shut the shop. See docs/availability-sheet.md.
 const AVAILABILITY_CSV_URL =
@@ -22,7 +24,7 @@ export type ChannelOption = {
 };
 
 export type DayOption = {
-  date: string; // ISO yyyy-mm-dd, always a Saturday or Sunday
+  date: string; // ISO yyyy-mm-dd: a weekend day, or a weekday the sheet lists
   delivery: ChannelOption;
   kitchen: ChannelOption;
 };
@@ -93,7 +95,10 @@ export async function getWeekendOptions(): Promise<DayOption[]> {
   const [sheet, events] = await Promise.all([getSheetRows(), getEvents()]);
   const eventByDate = new Map(events.map((e) => [e.date, e]));
 
-  return getBookableWeekendDates().map((date) => {
+  // Weekdays the sheet lists (holidays) join the weekends.
+  const extraDays = [...sheet.keys()].filter((d) => !isWeekend(d));
+
+  return getBookableDates(extraDays).map((date) => {
     const row = sheet.get(date);
     const event = eventByDate.get(date);
 

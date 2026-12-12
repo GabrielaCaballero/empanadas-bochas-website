@@ -11,8 +11,11 @@ import { formatPrice } from "@/lib/square";
 // always matches what checkout actually charges.
 export default function FreeDeliveryProgress({
   subtotalCents,
+  compact = false,
 }: {
   subtotalCents: number;
+  // Smaller, without the "Shop more" link (used inside the cart's delivery box).
+  compact?: boolean;
 }) {
   const remaining = FREE_DELIVERY_THRESHOLD_CENTS - subtotalCents;
   const unlocked = remaining <= 0;
@@ -24,7 +27,7 @@ export default function FreeDeliveryProgress({
 
   return (
     <div
-      className={`rounded-2xl border px-4 py-3 ${
+      className={`rounded-2xl border ${compact ? "px-3 py-2" : "px-4 py-3"} ${
         unlocked
           ? "border-green-200 bg-green-100"
           : "border-terracotta/30 bg-terracotta/10"
@@ -60,7 +63,7 @@ export default function FreeDeliveryProgress({
           style={{ width: `${percent}%` }}
         />
       </div>
-      {!unlocked && (
+      {!unlocked && !compact && (
         <div className="mt-1.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
           <p className="text-xs text-maroon/60">
             Free delivery on orders of {threshold} or more.

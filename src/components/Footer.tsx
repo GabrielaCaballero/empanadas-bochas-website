@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 export default function Footer() {
   return (
     <footer className="border-t border-maroon/10 bg-maroon text-cream">
@@ -7,6 +9,12 @@ export default function Footer() {
           <p className="mt-1 text-sm text-cream/80">
             Homemade Argentine empanadas · NYC
           </p>
+          <Link
+            href="/delivery"
+            className="mt-2 inline-block text-sm text-cream/80 underline underline-offset-2 hover:text-background"
+          >
+            Where we deliver
+          </Link>
         </div>
 
         <div className="flex flex-col gap-1 text-sm text-cream/80 sm:text-right">
