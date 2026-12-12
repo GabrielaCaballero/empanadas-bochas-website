@@ -26,6 +26,7 @@ import {
 import { formatWeekendDate, scheduleSummary } from "@/lib/weekend-dates";
 import type { DayOption } from "@/lib/availability";
 import FreeDeliveryProgress from "@/components/FreeDeliveryProgress";
+import ChoiceDropdown from "@/components/ChoiceDropdown";
 import { trackCheckoutStarted, trackCheckoutSubmitted } from "@/lib/analytics";
 
 type TopChoice = "pickup" | "delivery";
@@ -38,14 +39,6 @@ type PickupChoice = "event" | "kitchen";
 // browser validation but Square's API rejects it — this is what used to
 // surface as an opaque "Could not create payment link".
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-function formatEventOptionLabel(event: EventEntry) {
-  const date = new Date(`${event.date}T00:00:00`).toLocaleDateString(
-    "en-US",
-    { weekday: "short", month: "short", day: "numeric" },
-  );
-  return `${event.venue} — ${date}, ${event.time}`;
-}
 
 function normalizeZip(raw: string) {
   return raw.replace(/\D/g, "").slice(0, 5);
@@ -125,14 +118,12 @@ function WeekendDatePicker({
   value,
   onChange,
   lastDate,
-  className,
 }: {
   options: DayOption[];
   mode: "delivery" | "kitchen";
   value: string | null;
   onChange: (iso: string) => void;
   lastDate: string | null;
-  className: string;
 }) {
   const days = options.map((o) => ({ o, ...dayStatus(o, mode, lastDate) }));
   const shown = days.filter(
@@ -149,29 +140,19 @@ function WeekendDatePicker({
   }
   return (
     <div>
-      <select
-        aria-label={mode === "delivery" ? "Delivery day" : "Pickup day"}
-        value={value ?? ""}
-        onChange={(e) => onChange(e.target.value)}
-        className={`${className} w-full`}
-      >
-        <option value="" disabled>
-          Choose a day…
-        </option>
-        {shown.map(({ o, available, reason }) => {
-          const hours = o[mode].hours;
-          const label = formatWeekendDate(o.date);
-          return (
-            <option key={o.date} value={o.date} disabled={!available}>
-              {available
-                ? hours
-                  ? `${label} · ${hours}`
-                  : label
-                : `${label} — ${reason}`}
-            </option>
-          );
-        })}
-      </select>
+      <ChoiceDropdown
+        ariaLabel={mode === "delivery" ? "Delivery day" : "Pickup day"}
+        placeholder="Choose a day"
+        value={value}
+        onChange={onChange}
+        options={shown.map(({ o, available, reason }) => ({
+          value: o.date,
+          label: formatWeekendDate(o.date),
+          detail: o[mode].hours,
+          disabled: !available,
+          note: reason,
+        }))}
+      />
       {cutOff && (
         <p className="mt-2 text-xs text-maroon/60">
           Holiday bundles are for days through {PROMO_THROUGH_LABEL}.
@@ -587,7 +568,6 @@ export default function CheckoutClient({
               value={selectedDate}
               onChange={setSelectedDate}
               lastDate={lastDate}
-              className={inputClass}
             />
           </Step>
         </>
@@ -615,21 +595,17 @@ export default function CheckoutClient({
           {pickupChoice && (
             <Step n={2} title="When">
               {pickupChoice === "event" ? (
-                <select
-                  aria-label="Pick a pop-up"
-                  value={selectedEventIndex ?? ""}
-                  onChange={(e) => setSelectedEventIndex(Number(e.target.value))}
-                  className={`${inputClass} w-full`}
-                >
-                  <option value="" disabled>
-                    Choose a pop-up…
-                  </option>
-                  {eventOptions.map(({ event, index }) => (
-                    <option key={index} value={index}>
-                      {formatEventOptionLabel(event)}
-                    </option>
-                  ))}
-                </select>
+                <ChoiceDropdown
+                  ariaLabel="Pick a pop-up"
+                  placeholder="Choose a pop-up"
+                  value={selectedEventIndex === null ? null : String(selectedEventIndex)}
+                  onChange={(v) => setSelectedEventIndex(Number(v))}
+                  options={eventOptions.map(({ event, index }) => ({
+                    value: String(index),
+                    label: `${formatWeekendDate(event.date)} · ${event.venue}`,
+                    detail: event.time,
+                  }))}
+                />
               ) : (
                 <>
                   <p className="mb-2 text-sm text-maroon/70">
@@ -643,7 +619,6 @@ export default function CheckoutClient({
                     value={selectedDate}
                     onChange={setSelectedDate}
                     lastDate={lastDate}
-                    className={inputClass}
                   />
                 </>
               )}
