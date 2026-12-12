@@ -1,5 +1,8 @@
 "use client";
 
+import DeliveryEstimate from "@/components/DeliveryEstimate";
+import type { DeliveryZone } from "@/lib/delivery-pricing";
+
 import { useEffect, useRef } from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -151,7 +154,9 @@ export default function CartClient({
   suggestedProduct,
   taxRate,
   taxName,
+  deliveryZones,
 }: {
+  deliveryZones: DeliveryZone[];
   sauceItemId: string | null;
   sauceVariations: SauceVariation[];
   productsById: Record<string, Product>;
@@ -478,6 +483,11 @@ export default function CartClient({
             <span>Total</span>
             <span>{formatPrice(grandTotalCents)}</span>
           </div>
+          <DeliveryEstimate
+            zones={deliveryZones}
+            subtotalCents={totalCents}
+            promoFreeDelivery={holidayFreeDelivery}
+          />
           {hasHolidayBundle && (
             <p className="mt-3 text-xs text-maroon/60">
               Holiday bundles available through {PROMO_THROUGH_LABEL}.

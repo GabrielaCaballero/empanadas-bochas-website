@@ -20,6 +20,8 @@ import {
   boxOf12NeedsReselect,
   cartHasHolidayFreeDelivery,
   isHolidayBundleName,
+  lastFulfillmentDate,
+  PROMO_THROUGH_LABEL,
   isPromoActive,
 } from "@/lib/promotions";
 
@@ -140,6 +142,22 @@ export async function POST(request: Request) {
       {
         error:
           "Our holiday bundles are no longer available. Please remove them from your cart.",
+      },
+      { status: 400 },
+    );
+  }
+
+  // Holiday bundles are for the holidays: no pickup or delivery after the
+  // promotion's last day (checkout already hides those dates).
+  const lastDate = lastFulfillmentDate(
+    requestedItems.map((i) => ({ name: String(i?.name ?? "") })),
+  );
+  const requestedDate =
+    fulfillment?.kind === "event" ? fulfillment.eventDate : fulfillment?.date;
+  if (lastDate && typeof requestedDate === "string" && requestedDate > lastDate) {
+    return NextResponse.json(
+      {
+        error: `Holiday bundles are for pickup or delivery through ${PROMO_THROUGH_LABEL}. Please choose an earlier day.`,
       },
       { status: 400 },
     );

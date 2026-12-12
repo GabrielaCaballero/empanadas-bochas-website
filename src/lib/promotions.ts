@@ -20,6 +20,9 @@ export const PROMO_START = new Date("2026-12-11T00:00:00-05:00");
 export const PROMO_END = new Date("2027-01-01T00:00:00-05:00");
 // What the site says out loud ("through Dec 31"); keep in sync with PROMO_END.
 export const PROMO_THROUGH_LABEL = "Dec 31";
+// Last day (New York date, "YYYY-MM-DD") a holiday bundle can be picked up
+// or delivered: the bundles are for the holidays, so no January dates.
+export const PROMO_LAST_DAY = "2026-12-31";
 
 export function isPromoActive(now: Date = new Date()): boolean {
   return now >= PROMO_START && now < PROMO_END;
@@ -53,6 +56,12 @@ export function cartHasHolidayFreeDelivery(
   now: Date = new Date(),
 ): boolean {
   return isPromoActive(now) && lines.some((l) => isHolidayTableName(l.name));
+}
+
+// The latest pickup/delivery date ("YYYY-MM-DD") this cart allows, or null
+// for no limit. Dates compare correctly as plain strings.
+export function lastFulfillmentDate(lines: { name: string }[]): string | null {
+  return lines.some((l) => isHolidayBundleName(l.name)) ? PROMO_LAST_DAY : null;
 }
 
 // ---- Shared name helpers --------------------------------------------------

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { getDeliveryZones } from "@/lib/delivery-pricing";
 import { getActiveSalesTax } from "@/lib/square";
 import { getShopProducts } from "@/lib/shop-products";
 import CartClient from "@/components/CartClient";
@@ -14,8 +15,11 @@ export const metadata: Metadata = {
 };
 
 export default async function CartPage() {
-  const items = await getShopProducts();
-  const salesTax = await getActiveSalesTax();
+  const [items, salesTax, deliveryZones] = await Promise.all([
+    getShopProducts(),
+    getActiveSalesTax(),
+    getDeliveryZones(),
+  ]);
   const sauceItem = items.find((i) => i.name.trim().toLowerCase() === "sauce");
   const sauceVariations = (sauceItem?.variations ?? [])
     .filter((v) => v.priceCents != null)
@@ -55,6 +59,7 @@ export default async function CartPage() {
         suggestedProduct={suggestedProduct}
         taxRate={salesTax?.rate ?? null}
         taxName={salesTax?.name ?? null}
+        deliveryZones={deliveryZones}
       />
     </Suspense>
   );

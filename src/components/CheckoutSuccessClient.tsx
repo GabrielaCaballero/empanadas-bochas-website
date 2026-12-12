@@ -52,6 +52,14 @@ export default function CheckoutSuccessClient({
     // emptied; once per order, even if this page is reloaded.
     trackOrderCompleted(orderId, totalCents, fulfillment.kind, readSavedCart());
     clearCart();
+    // Forget the contact details checkout remembered for this tab.
+    try {
+      for (const k of ["address", "name", "email", "phone"]) {
+        sessionStorage.removeItem(`checkout-${k}`);
+      }
+    } catch {
+      // Private browsing etc.
+    }
     // Only ever run once, right after a confirmed order lands on this page.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

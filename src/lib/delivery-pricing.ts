@@ -112,3 +112,48 @@ export function computeDeliveryFeeCents(
   if (promoFreeDelivery) return 0;
   return cartSubtotalCents >= FREE_DELIVERY_THRESHOLD_CENTS ? 0 : zone.priceCents;
 }
+
+// The zone a 5-digit ZIP belongs to, if we deliver there.
+export function findZoneByZip(
+  zones: DeliveryZone[],
+  zip: string,
+): DeliveryZone | undefined {
+  if (!/^\d{5}$/.test(zip)) return undefined;
+  return zones.find((z) => z.postalCodes.includes(zip));
+}
+
+// Zones grouped by borough, in the sheet's order, for the "Where we deliver"
+// list.
+export function zonesByBorough(
+  zones: DeliveryZone[],
+): { borough: string; zones: DeliveryZone[] }[] {
+  const groups: { borough: string; zones: DeliveryZone[] }[] = [];
+  for (const zone of zones) {
+    let group = groups.find((g) => g.borough === zone.borough);
+    if (!group) {
+      group = { borough: zone.borough, zones: [] };
+      groups.push(group);
+    }
+    group.zones.push(zone);
+  }
+  return groups;
+}
+
+// The ZIP a shopper typed (in the cart or at checkout), remembered in this
+// browser so they don't have to type it twice.
+const SAVED_ZIP_KEY = "empanadas-bochas-delivery-zip";
+export function readSavedZip(): string {
+  try {
+    return localStorage.getItem(SAVED_ZIP_KEY) ?? "";
+  } catch {
+    return "";
+  }
+}
+export function saveZip(zip: string) {
+  try {
+    if (zip) localStorage.setItem(SAVED_ZIP_KEY, zip);
+    else localStorage.removeItem(SAVED_ZIP_KEY);
+  } catch {
+    // Private browsing etc.: just don't remember it.
+  }
+}
