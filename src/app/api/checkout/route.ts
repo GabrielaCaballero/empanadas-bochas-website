@@ -223,7 +223,7 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           error:
-            "Kitchen pickup isn't available on that day — please choose another weekend day, or pick up at a pop-up event.",
+            "Kitchen pickup isn't available on that day — please choose another day, or pick up at a pop-up event.",
         },
         { status: 400 },
       );
@@ -262,7 +262,7 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           error:
-            "Delivery isn't available on that day — please choose another Saturday or Sunday.",
+            "Delivery isn't available on that day — please choose another day.",
         },
         { status: 400 },
       );

@@ -23,7 +23,7 @@ import {
   PICKUP_AREA_FULL,
   PICKUP_ADDRESS_NOTE,
 } from "@/lib/business-info";
-import { formatWeekendDate } from "@/lib/weekend-dates";
+import { formatWeekendDate, scheduleSummary } from "@/lib/weekend-dates";
 import type { DayOption } from "@/lib/availability";
 import FreeDeliveryProgress from "@/components/FreeDeliveryProgress";
 import { trackCheckoutStarted, trackCheckoutSubmitted } from "@/lib/analytics";
@@ -114,7 +114,7 @@ function dayStatus(
   return { available: o[mode].available, reason: o[mode].reason };
 }
 
-// Kitchen pickup and delivery are weekend-only. Compact day buttons (one
+// Kitchen pickup and delivery: weekends plus holiday days. Compact day buttons (one
 // short row on a phone) instead of big cards; the shared hours are shown once
 // above, and only a day with different hours shows its own.
 function WeekendDatePicker({
@@ -184,7 +184,7 @@ function WeekendDatePicker({
       )}
       {!anyOpen && (
         <p className="mt-2 text-sm text-red-600">
-          No weekend days are open right now. Message us on WhatsApp and
+          No days are open right now. Message us on WhatsApp and
           we&rsquo;ll sort something out.
         </p>
       )}
@@ -465,6 +465,10 @@ export default function CheckoutClient({
 
   const deliveryHours = commonHours(weekendOptions, "delivery");
   const kitchenHours = commonHours(weekendOptions, "kitchen");
+  const openDates = (mode: "delivery" | "kitchen") =>
+    weekendOptions.filter((o) => o[mode].available).map((o) => o.date);
+  const deliverySchedule = scheduleSummary(openDates("delivery"));
+  const kitchenSchedule = scheduleSummary(openDates("kitchen"));
   const inputClass =
     "rounded-xl border border-maroon/20 bg-background px-4 py-3 text-maroon placeholder:text-maroon/35";
 
@@ -492,7 +496,8 @@ export default function CheckoutClient({
         </div>
         {topChoice === "delivery" && (
           <p className="mt-2 text-sm text-maroon/70">
-            Saturdays &amp; Sundays{deliveryHours ? `, ${deliveryHours}` : ""} ·
+            {deliverySchedule}
+            {deliveryHours ? `, ${deliveryHours}` : ""} ·
             free from $120 ·{" "}
             <Link href="/delivery" className="font-semibold text-terracotta hover:text-rust">
               Where we deliver
@@ -638,7 +643,7 @@ export default function CheckoutClient({
               ) : (
                 <>
                   <p className="mb-2 text-sm text-maroon/70">
-                    Saturdays &amp; Sundays
+                    {kitchenSchedule}
                     {kitchenHours ? `, ${kitchenHours}` : ""}, except pop-up
                     days.
                   </p>

@@ -49,3 +49,35 @@ describe("holiday bundle date limit", () => {
     expect(lastFulfillmentDate([{ name: "Box of 6" }])).toBeNull();
   });
 });
+
+import { getBookableDates, scheduleSummary } from "@/lib/weekend-dates";
+
+describe("holiday weekdays", () => {
+  // Today: Sat Dec 12, 2026.
+  const today = "2026-12-12";
+  it("offers weekends plus listed weekdays, in date order", () => {
+    const dates = getBookableDates(["2026-12-24", "2026-12-25", "2027-03-01"], today);
+    expect(dates.slice(0, 6)).toEqual([
+      "2026-12-13",
+      "2026-12-19",
+      "2026-12-20",
+      "2026-12-24",
+      "2026-12-25",
+      "2026-12-26",
+    ]);
+    // Listed weekdays outside the 4-week window are ignored.
+    expect(dates).not.toContain("2027-03-01");
+  });
+  it("only weekends when nothing extra is listed", () => {
+    expect(getBookableDates([], today).every((d) => {
+      const day = new Date(`${d}T00:00:00Z`).getUTCDay();
+      return day === 0 || day === 6;
+    })).toBe(true);
+  });
+  it("sums up the schedule in one line", () => {
+    expect(scheduleSummary(["2026-12-13", "2026-12-19"])).toBe("Saturdays & Sundays");
+    expect(
+      scheduleSummary(["2026-12-19", "2026-12-24", "2026-12-25", "2026-12-31", "2027-01-01"]),
+    ).toBe("Weekends, plus Dec 24, 25, 31 and Jan 1");
+  });
+});

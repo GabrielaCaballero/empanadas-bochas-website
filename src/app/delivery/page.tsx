@@ -6,6 +6,7 @@ import {
   zonesByBorough,
 } from "@/lib/delivery-pricing";
 import { getWeekendOptions } from "@/lib/availability";
+import { scheduleSummary } from "@/lib/weekend-dates";
 import { formatPrice } from "@/lib/square";
 import { PICKUP_AREA, whatsAppUrl } from "@/lib/business-info";
 
@@ -14,7 +15,7 @@ export const revalidate = 300;
 export const metadata: Metadata = {
   title: "Where we deliver",
   description:
-    "Empanadas Bochas delivers on Saturdays and Sundays across Queens, Brooklyn and Manhattan. See delivery prices by neighborhood; free from $120.",
+    "Empanadas Bochas delivers on weekends and holidays across Queens, Brooklyn and Manhattan. See delivery prices by neighborhood; free from $120.",
   alternates: { canonical: "/delivery" },
 };
 
@@ -32,6 +33,7 @@ export default async function DeliveryPage() {
   const first = open[0]?.delivery.hours;
   const hours =
     first && open.every((d) => d.delivery.hours === first) ? first : undefined;
+  const schedule = scheduleSummary(open.map((d) => d.date));
   const freeFrom = formatPrice(FREE_DELIVERY_THRESHOLD_CENTS)?.replace(".00", "");
 
   return (
@@ -40,7 +42,9 @@ export default async function DeliveryPage() {
         Where we deliver
       </h1>
       <p className="mt-3 text-maroon/75">
-        Saturdays and Sundays{hours ? `, ${hours}` : " (you'll see each day's hours at checkout)"}. Delivery is{" "}
+        {schedule}
+        {hours ? `, ${hours}` : " (you'll see each day's hours at checkout)"}.
+        Delivery is{" "}
         <strong className="text-maroon">free on orders of {freeFrom} or more</strong>
         ; otherwise it depends on your neighborhood. You&rsquo;ll see your exact
         price as soon as you type your ZIP code in the cart or at checkout.

@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { getDeliveryZones } from "@/lib/delivery-pricing";
+import { getWeekendOptions } from "@/lib/availability";
+import { scheduleSummary } from "@/lib/weekend-dates";
 import { getActiveSalesTax } from "@/lib/square";
 import { getShopProducts } from "@/lib/shop-products";
 import CartClient from "@/components/CartClient";
@@ -15,11 +17,15 @@ export const metadata: Metadata = {
 };
 
 export default async function CartPage() {
-  const [items, salesTax, deliveryZones] = await Promise.all([
+  const [items, salesTax, deliveryZones, days] = await Promise.all([
     getShopProducts(),
     getActiveSalesTax(),
     getDeliveryZones(),
+    getWeekendOptions(),
   ]);
+  const deliverySchedule = scheduleSummary(
+    days.filter((d) => d.delivery.available).map((d) => d.date),
+  );
   const sauceItem = items.find((i) => i.name.trim().toLowerCase() === "sauce");
   const sauceVariations = (sauceItem?.variations ?? [])
     .filter((v) => v.priceCents != null)
@@ -60,6 +66,7 @@ export default async function CartPage() {
         taxRate={salesTax?.rate ?? null}
         taxName={salesTax?.name ?? null}
         deliveryZones={deliveryZones}
+        deliverySchedule={deliverySchedule}
       />
     </Suspense>
   );

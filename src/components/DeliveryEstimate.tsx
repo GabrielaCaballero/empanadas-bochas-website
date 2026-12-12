@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import {
   computeDeliveryFeeCents,
+  FREE_DELIVERY_THRESHOLD_CENTS,
   findZoneByZip,
   readSavedZip,
   saveZip,
@@ -18,7 +19,10 @@ export default function DeliveryEstimate({
   zones,
   subtotalCents,
   promoFreeDelivery,
+  schedule,
 }: {
+  // One-line delivery schedule, e.g. "Weekends, plus Dec 24 and 25".
+  schedule: string;
   zones: DeliveryZone[];
   subtotalCents: number;
   promoFreeDelivery: boolean;
@@ -35,11 +39,32 @@ export default function DeliveryEstimate({
     ? computeDeliveryFeeCents(zone, subtotalCents, promoFreeDelivery)
     : null;
 
+  // Already free whatever the ZIP: say so, no need to type anything.
+  const alreadyFree =
+    promoFreeDelivery || subtotalCents >= FREE_DELIVERY_THRESHOLD_CENTS;
+  if (alreadyFree) {
+    return (
+      <div className="mt-5 rounded-2xl border border-green-200 bg-green-50 p-4">
+        <p className="text-sm font-semibold text-green-800">
+          🚚 Free delivery on this order
+        </p>
+        <p className="mt-0.5 text-xs text-green-800/80">
+          {promoFreeDelivery ? "Included with your Holiday Table. " : ""}
+          {schedule}, anywhere{" "}
+          <Link href="/delivery" className="font-semibold underline underline-offset-2">
+            we deliver
+          </Link>
+          . Or pick up for free.
+        </p>
+      </div>
+    );
+  }
+
   return (
     <div className="mt-5 rounded-2xl border border-maroon/10 bg-background/70 p-4">
       <p className="text-sm font-semibold text-maroon">Delivery or pickup?</p>
       <p className="mt-0.5 text-xs text-maroon/60">
-        Pickup is free. Delivery on Saturdays and Sundays.
+        Pickup is free. Delivery: {schedule}.
       </p>
       <label className="mt-3 flex items-center gap-2 text-sm text-maroon/70">
         <span className="shrink-0">Your ZIP</span>
