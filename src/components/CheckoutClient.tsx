@@ -114,78 +114,67 @@ function dayStatus(
   return { available: o[mode].available, reason: o[mode].reason };
 }
 
-// Kitchen pickup and delivery: weekends plus holiday days. Compact day buttons (one
-// short row on a phone) instead of big cards; the shared hours are shown once
-// above, and only a day with different hours shows its own.
+// Kitchen pickup and delivery days (weekends plus holiday days) as one
+// dropdown: "Thu, Dec 24 · 10AM-8PM". Days that can't be chosen (closed in
+// the sheet, a pop-up that day, after the holiday bundles end) are left out,
+// except pop-up days for kitchen pickup, which stay visible and greyed with
+// the reason so customers know where to go instead.
 function WeekendDatePicker({
   options,
   mode,
   value,
   onChange,
   lastDate,
+  className,
 }: {
   options: DayOption[];
   mode: "delivery" | "kitchen";
   value: string | null;
   onChange: (iso: string) => void;
   lastDate: string | null;
+  className: string;
 }) {
-  const usual = commonHours(options, mode);
   const days = options.map((o) => ({ o, ...dayStatus(o, mode, lastDate) }));
-  const anyOpen = days.some((d) => d.available);
-  // Explain closed days that a shopper might wonder about (pop-ups, holiday
-  // cutoff), once each, under the buttons.
-  const byReason = new Map<string, string[]>();
-  for (const d of days) {
-    if (d.available || !d.reason || d.reason === "Not available") continue;
-    byReason.set(d.reason, [
-      ...(byReason.get(d.reason) ?? []),
-      formatWeekendDate(d.o.date),
-    ]);
-  }
-  const notes = [...byReason].map(
-    ([reason, dates]) => `${dates.join(" and ")}: ${reason}`,
+  const shown = days.filter(
+    (d) => d.available || (mode === "kitchen" && d.reason?.startsWith("Pop-up")),
   );
+  const cutOff = lastDate && options.some((o) => o.date > lastDate);
+  if (!shown.some((d) => d.available)) {
+    return (
+      <p className="text-sm text-red-600">
+        No days are open right now. Message us on WhatsApp and we&rsquo;ll
+        sort something out.
+      </p>
+    );
+  }
   return (
     <div>
-      <div className="flex flex-wrap gap-2">
-        {days.map(({ o, available }) => {
-          const selected = value === o.date;
+      <select
+        aria-label={mode === "delivery" ? "Delivery day" : "Pickup day"}
+        value={value ?? ""}
+        onChange={(e) => onChange(e.target.value)}
+        className={`${className} w-full`}
+      >
+        <option value="" disabled>
+          Choose a day…
+        </option>
+        {shown.map(({ o, available, reason }) => {
           const hours = o[mode].hours;
+          const label = formatWeekendDate(o.date);
           return (
-            <button
-              key={o.date}
-              type="button"
-              disabled={!available}
-              onClick={() => onChange(o.date)}
-              aria-pressed={selected}
-              className={`rounded-xl border px-3 py-2 text-left text-sm transition-colors ${
-                !available
-                  ? "cursor-not-allowed border-maroon/10 text-maroon/35 line-through"
-                  : selected
-                    ? "border-maroon bg-maroon font-semibold text-cream"
-                    : "border-maroon/25 text-maroon hover:bg-maroon/5"
-              }`}
-            >
-              {formatWeekendDate(o.date)}
-              {available && hours && !usual && (
-                <span className="block text-xs opacity-75">{hours}</span>
-              )}
-            </button>
+            <option key={o.date} value={o.date} disabled={!available}>
+              {available
+                ? hours
+                  ? `${label} · ${hours}`
+                  : label
+                : `${label} — ${reason}`}
+            </option>
           );
         })}
-      </div>
-      {notes.length > 0 && (
-        <ul className="mt-2 flex flex-col gap-0.5 text-xs text-maroon/60">
-          {notes.map((n) => (
-            <li key={n}>{n}</li>
-          ))}
-        </ul>
-      )}
-      {!anyOpen && (
-        <p className="mt-2 text-sm text-red-600">
-          No days are open right now. Message us on WhatsApp and
-          we&rsquo;ll sort something out.
+      </select>
+      {cutOff && (
+        <p className="mt-2 text-xs text-maroon/60">
+          Holiday bundles are for days through {PROMO_THROUGH_LABEL}.
         </p>
       )}
     </div>
@@ -598,6 +587,7 @@ export default function CheckoutClient({
               value={selectedDate}
               onChange={setSelectedDate}
               lastDate={lastDate}
+              className={inputClass}
             />
           </Step>
         </>
@@ -653,6 +643,7 @@ export default function CheckoutClient({
                     value={selectedDate}
                     onChange={setSelectedDate}
                     lastDate={lastDate}
+                    className={inputClass}
                   />
                 </>
               )}
